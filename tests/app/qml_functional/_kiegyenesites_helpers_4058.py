@@ -44,18 +44,22 @@ def _kep_betoltve(image) -> bool:
 
 
 def _forrasra_var(
-    image, qt_app, forras_elotte: str, cel_forras: str, leiras: str
+    image, qt_app, forras_elotte: str, cel_forras, leiras: str
 ) -> None:
+    """A kép a cél forrást tölti be; a cél lehet hívható is (minden mintánál újraolvasva)."""
+    def cel() -> str:
+        return cel_forras() if callable(cel_forras) else cel_forras
+
     assert var_feltetelre(
         qt_app,
-        lambda: image.property("source").toString() == cel_forras
-        and cel_forras != forras_elotte
+        lambda: image.property("source").toString() == cel()
+        and cel() != forras_elotte
         and _kep_betoltve(image),
         10.0,
     ), (
         f"{leiras}: a kép új forrása nem töltődött be; "
         f"előtte={forras_elotte!r}, most={image.property('source')!r}, "
-        f"várt={cel_forras!r}, betöltés={image.property('progress')}"
+        f"várt={cel()!r}, betöltés={image.property('progress')}"
     )
 
 
@@ -78,7 +82,7 @@ def _uj_elonezetre_var(
         preview_image,
         qt_app,
         source_before,
-        str(preview_controller.property("previewSource")),
+        lambda: str(preview_controller.property("previewSource")),
         leiras,
     )
 
