@@ -24,7 +24,50 @@ def _open_crop(window, qt_app):
     assert panel is not None
     panel.setProperty("cropActive", True)
     qt_app.processEvents()
+    assert _varj_javaslatok_geometriara(window, qt_app), (
+        "a vágási javaslatok gombjai nem álltak be kattintható helyükre"
+    )
     return panel
+
+
+def _varj_javaslatok_geometriara(window, qt_app) -> bool:
+    elozo = None
+    stabil = 0
+
+    def geometria(gomb):
+        pont = gomb.mapToScene(QPointF(0, 0))
+        return (pont.x(), pont.y(), gomb.width(), gomb.height())
+
+    def elrendezes_kesz():
+        nonlocal elozo, stabil
+        gombok = [
+            window.findChild(QObject, f"cropSuggestion{index}") for index in range(3)
+        ]
+        if any(
+            gomb is None
+            or not gomb.isVisible()
+            or not gomb.isEnabled()
+            or gomb.width() <= 0
+            or gomb.height() <= 0
+            for gomb in gombok
+        ):
+            elozo = None
+            stabil = 0
+            return False
+
+        most = tuple(geometria(gomb) for gomb in gombok)
+        if elozo is not None and all(
+            abs(a - b) <= 1.0
+            for elozo_gomb, most_gomb in zip(elozo, most, strict=True)
+            for a, b in zip(elozo_gomb, most_gomb, strict=True)
+        ):
+            stabil += 1
+        else:
+            stabil = 0
+            elozo = most
+        return stabil >= 2
+
+    return var_feltetelre(qt_app, elrendezes_kesz, 3.0)
 
 
 def _button_center(button):
@@ -116,4 +159,6 @@ def test_mindharom_javaslatra_kattintva_az_adott_kijeloles_toltodik_be(
             lambda expected=suggestion: _selection_matches(overlay, expected),
         ), f"a(z) {index}. kattintás nem a saját javaslatát töltötte be"
         overlay.resetSelection()
-        qt_app.processEvents()
+        assert var_feltetelre(
+            qt_app, lambda: overlay.property("hasSelection") is False
+        ), "az előző javaslat kijelölése nem állt vissza a következő kattintás előtt"

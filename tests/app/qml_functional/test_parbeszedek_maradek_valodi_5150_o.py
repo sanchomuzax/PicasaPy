@@ -101,6 +101,41 @@ def _nev_kattintasa(window, qt_app, nev: str) -> None:
     _kattints(qt_app, elem)
 
 
+def _varj_parbeszedgombra(window, qt_app, parbeszed_nev: str, gomb_nev: str) -> bool:
+    """Megvárja, hogy a párbeszéd gombja az animáció és az átrendezés után beálljon."""
+    parbeszed = _elem(window, parbeszed_nev)
+    gomb = _elem(window, gomb_nev)
+    elozo = None
+    stabil = 0
+
+    def beallt():
+        nonlocal elozo, stabil
+        if (
+            parbeszed.property("opened") is not True
+            or parbeszed.property("visible") is not True
+            or not gomb.isVisible()
+            or not gomb.isEnabled()
+            or gomb.width() <= 0
+            or gomb.height() <= 0
+        ):
+            elozo = None
+            stabil = 0
+            return False
+
+        pont = gomb.mapToScene(QPointF(0, 0))
+        most = (pont.x(), pont.y(), gomb.width(), gomb.height())
+        if elozo is not None and all(
+            abs(a - b) <= 1.0 for a, b in zip(elozo, most, strict=True)
+        ):
+            stabil += 1
+        else:
+            stabil = 0
+            elozo = most
+        return stabil >= 2
+
+    return varj(qt_app, beallt, 10.0)
+
+
 def _tiltott_kattintasa(window, qt_app, nev: str) -> None:
     """Valódi kattintás a tiltott vezérlő közepén: az engedélyezettséget nem kéri."""
     elem = _elem(window, nev)
@@ -434,6 +469,9 @@ class TestVisszaallitas:
             "a Visszaállítás párbeszéd nem nyílt meg"
         )
 
+        assert _varj_parbeszedgombra(
+            window, qt_app, "revertConfirmDialog", gomb
+        ), f"a {gomb} gomb geometriája nem állt be a párbeszéd nyitó animációja után"
         _nev_kattintasa(window, qt_app, gomb)
 
         assert varj(

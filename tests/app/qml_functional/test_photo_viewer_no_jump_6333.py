@@ -14,7 +14,6 @@ from support.jpeg_factory import make_jpeg
 from tests.support.varakozas import var_feltetelre
 
 
-_QML_REFS = []
 _MERT_ELEMEK = (
     "mainWindowWorkspace",
     "mainToolbar",
@@ -27,17 +26,21 @@ _MERT_ELEMEK = (
 )
 
 
-def _bejark(item):
+def _bejark(item, refs):
     for gyerek in item.childItems():
-        _QML_REFS.append(gyerek)
+        refs.append(gyerek)
         yield gyerek
-        yield from _bejark(gyerek)
+        yield from _bejark(gyerek, refs)
 
 
 def _elemek(window, nev: str):
+    # A bejárás alatt tartsuk meg a wrapper-eket, de a globális lista az
+    # egyes paraméterezett QML-ablakok lebontása után is életben tartaná a
+    # teljes fákat. Egy tesztesetben 70k+ wrapper adódott hozzá.
+    refs = []
     return [
         item
-        for item in _bejark(window.contentItem())
+        for item in _bejark(window.contentItem(), refs)
         if item.objectName() == nev
     ]
 
@@ -122,6 +125,10 @@ def _mintavetelez(window, controller, elems):
 def _gyujt(window, controller, elems, muvelet, kesz):
     """16 ms-onként vesz képkocka- és geometria-mintát, legfeljebb 3 s-ig."""
     mintak = [_mintavetelez(window, controller, elems)]
+    started = time.monotonic()
+    muvelet()
+    action_duration = time.monotonic() - started
+
     loop = QEventLoop()
     utemezo = QTimer()
     utemezo.setTimerType(Qt.TimerType.PreciseTimer)
@@ -131,7 +138,6 @@ def _gyujt(window, controller, elems, muvelet, kesz):
     hatarido.setInterval(3000)
     stabil = 0
     elozo = None
-    action_duration = None
 
     def mintat_vesz():
         nonlocal stabil, elozo
@@ -159,13 +165,6 @@ def _gyujt(window, controller, elems, muvelet, kesz):
     hatarido.timeout.connect(loop.quit)
     utemezo.start()
     hatarido.start()
-    def muvelet_az_esemenyhurokben():
-        nonlocal action_duration
-        started = time.monotonic()
-        muvelet()
-        action_duration = time.monotonic() - started
-
-    QTimer.singleShot(0, muvelet_az_esemenyhurokben)
     loop.exec()
     utemezo.stop()
     hatarido.stop()
@@ -319,6 +318,19 @@ def test_nezo_nyitasa_es_visszalepese_nem_mozditja_el_a_tartalmat(
         "a néző előtöltött képe nem készült el"
     )
     assert image.property("asynchronous") is True
+    edit_controller = viewer.property("editCtl")
+    assert edit_controller is not None
+    # A viewer QML-je olvassa a cropSuggestions tulajdonságot, ezért a worker
+    # már futhat a nézetváltás előtt. A bélyegképszolgáltató külön Qt-szálkészlete
+    # a rács előtöltését is végezheti. A valódi dupla kattintás előtt mindkét
+    # munkafolyamat végét várjuk meg, hogy a mérés alatt ne terheljék a GUI-t.
+    _ = edit_controller.cropSuggestions
+    assert var_feltetelre(
+        qt_app,
+        lambda: not edit_controller.backgroundWorkersRunning()
+        and controller._provider.wait_for_done(50),
+        10.0,
+    ), "a néző vagy a bélyegképek előtöltése nem fejeződött be"
 
     nyitas = _gyujt(
         window,
