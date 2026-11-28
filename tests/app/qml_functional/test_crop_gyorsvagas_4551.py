@@ -22,6 +22,8 @@ import pytest
 from PySide6.QtCore import QObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
+from tests.support.varakozas import var_feltetelre
+
 _GYORSVAGAS_GOMBOK = (
     "quickCropTopleft",
     "quickCropLandscape",
@@ -47,6 +49,38 @@ def _kozep(elem):
     return elem.mapToScene(
         QPointF(elem.width() / 2, elem.height() / 2)
     ).toPoint()
+
+
+def _layout_stabil(qt_app, sor, forgatas) -> bool:
+    elozo = None
+    stabil = 0
+
+    def elrendezes_kesz():
+        nonlocal elozo, stabil
+        if any(
+            not elem.isVisible() or elem.width() <= 0 or elem.height() <= 0
+            for elem in (sor, forgatas)
+        ):
+            elozo = None
+            stabil = 0
+            return False
+
+        sor_pont = sor.mapToScene(QPointF(0, 0))
+        forgatas_pont = forgatas.mapToScene(QPointF(0, 0))
+        most = (
+            sor_pont.x(), sor_pont.y(), sor.width(), sor.height(),
+            forgatas_pont.x(), forgatas_pont.y(), forgatas.width(), forgatas.height(),
+        )
+        if elozo is not None and all(
+            abs(a - b) <= 1.0 for a, b in zip(elozo, most, strict=True)
+        ):
+            stabil += 1
+        else:
+            stabil = 0
+            elozo = most
+        return stabil >= 2
+
+    return var_feltetelre(qt_app, elrendezes_kesz, 3.0)
 
 
 @pytest.mark.parametrize("height_offset", [-5, 0, 5])
@@ -100,6 +134,9 @@ class TestNincsGyorsvagasGomb:
         sor = window.findChild(QObject, "cropSuggestionRow")
         forgatas = window.findChild(QObject, "cropRotateButton")
         assert sor is not None and forgatas is not None
+        assert _layout_stabil(qt_app, sor, forgatas), (
+            "a vágópanel elrendezése nem állt be a geometria méréséhez"
+        )
 
         sor_alja = sor.mapToScene(QPointF(0, sor.height())).y()
         forgatas_teteje = forgatas.mapToScene(QPointF(0, 0)).y()
