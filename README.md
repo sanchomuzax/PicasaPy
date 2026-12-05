@@ -119,7 +119,7 @@ sudo apt-get install -y $(python3 scripts/print_dependencies.py --apt)
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
-picasapy ~/Pictures
+./picasapy ~/Pictures
 ```
 
 ### Futtatás forrásból Windowson
