@@ -28,10 +28,9 @@ Az ottani `AGENTS.md` — ha a klón a helyén van — automatikusan betöltődi
 @/workspace/picasapy-agent/AGENTS.md
 @~/picasapy-agent/AGENTS.md
 
-## 🗣️ Nyelv: a felhasználóval MINDIG magyarul
+## 🗣️ A felhasználóval való kommunikáció
 
-Minden chat-válasz, kérdés és összefoglaló magyarul. A felhasználó **nem
-programozó és nem ért a git/GitHub kezeléséhez** — soha ne kérd meg
+A felhasználó **nem programozó és nem ért a git/GitHub kezeléséhez** — soha ne kérd meg
 git-/GitHub-műveletre, és ne tegyél fel fejlesztői eldöntendő kérdéseket:
 hozz józan alapértelmezett döntést, és utólag foglald össze egy mondatban.
 (Részletek a privát repó `AGENTS.md`-jében.)
